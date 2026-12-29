@@ -39,6 +39,20 @@ class _StoricoState extends State<Storico> {
   int? scelto;
   bool mostra = false;
 
+  String _spesa(String periodo) {
+    final ora = DateTime.now();
+    final totale = righe
+        .where((r) => r['eliminato'] != true)
+        .where((r) {
+          final d = DateTime.parse(r['data']);
+          return periodo == 'mese'
+              ? d.year == ora.year && d.month == ora.month
+              : d.year == ora.year;
+        })
+        .fold<double>(0, (s, r) => s + ((r['euro'] as num?) ?? 0).toDouble());
+    return totale == 0 ? '–' : totale.toStringAsFixed(2).replaceAll('.', ',');
+  }
+
   Map? get veicolo => veicoli.where((v) => v['id'] == scelto).firstOrNull;
   bool get veicoloVia => veicolo?['eliminato'] == true;
 
@@ -152,10 +166,42 @@ class _StoricoState extends State<Storico> {
           if (api.admin)
             SwitchListTile(dense: true, title: const Text('Vedi eliminati'), value: mostra,
                 onChanged: (v) { setState(() => mostra = v); carica(); }),
+          if (righe.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(children: [
+                _Statistica('Questo mese', '${_spesa('mese')} €'),
+                const SizedBox(width: 12),
+                _Statistica("Quest'anno", '${_spesa('anno')} €'),
+              ]),
+            ),
           Expanded(
             child: Tabella(colonne: _colonne, righe: righe, onTocco: apri, onAggiorna: carica,
                 eliminata: (r) => veicoloVia || r['eliminato'] == true),
           ),
         ]),
       );
+}
+
+class _Statistica extends StatelessWidget {
+  const _Statistica(this.etichetta, this.valore);
+  final String etichetta, valore;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: cs.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(etichetta, style: TextStyle(fontSize: 11, color: cs.onPrimaryContainer)),
+          Text(valore, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: cs.onPrimaryContainer)),
+        ]),
+      ),
+    );
+  }
 }
