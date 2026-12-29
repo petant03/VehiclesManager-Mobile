@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'api.dart';
 import 'comuni.dart';
 import 'elenchi.dart';
@@ -97,13 +98,25 @@ class _RadiceState extends State<Radice> {
               child: Column(children: [
                 const Icon(Icons.directions_car, size: 72),
                 const SizedBox(height: 24),
-                TextField(controller: utente,
-                    decoration: const InputDecoration(labelText: 'Nome utente')),
-                TextField(controller: password, obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password')),
+                AutofillGroup(
+                  child: Column(children: [
+                    TextField(
+                      controller: utente,
+                      autofillHints: const [AutofillHints.username],
+                      decoration: const InputDecoration(labelText: 'Nome utente'),
+                    ),
+                    TextField(
+                      controller: password,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.password],
+                      decoration: const InputDecoration(labelText: 'Password'),
+                    ),
+                  ]),
+                ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: () => esegui(() async {
+                    TextInput.finishAutofillContext();
                     await api.accedi(utente.text.trim(), password.text);
                     password.clear();
                     pagina = 0;
