@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'comuni.dart';
+import 'elenchi.dart';
+import 'storico.dart';
+
+final _navigatore = GlobalKey<NavigatorState>();
+
+void main() => runApp(MaterialApp(
+      title: 'Garage',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: _navigatore,
+      theme: ThemeData(colorSchemeSeed: const Color(0xFF2457D6)),
+      darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF2457D6), brightness: Brightness.dark),
+      home: const Radice(),
+    ));
+
+class Radice extends StatefulWidget {
+  const Radice({super.key});
+  @override
+  State<Radice> createState() => _RadiceState();
+}
+
+class _RadiceState extends State<Radice> {
+  bool attesa = true, dentro = false;
+  int pagina = 0;
+  final utente = TextEditingController(), password = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    api.onScaduta = () {
+      _navigatore.currentState?.popUntil((r) => r.isFirst);
+      if (mounted) setState(() => dentro = false);
+    };
+    esegui(() async => dentro = await api.avvia());
+  }
+
+  Future<void> esegui(Future<void> Function() azione) async {
+    setState(() => attesa = true);
+    try {
+      await azione();
+    } catch (e) {
+      if (mounted) avviso(context, e);
+    }
+    if (mounted) setState(() => attesa = false);
+  }
+
+  Future<void> account(String scelta) async {
+    if (scelta == 'esci') {
+      await api.esci();
+      setState(() { dentro = false; pagina = 0; });
+      return;
+    }
+    await modulo(context, 'Cambia password', const [
+      Campo('attuale', 'Password attuale', tipo: Tipo.password),
+      Campo('nuova', 'Nuova password', tipo: Tipo.password),
+    ], (v) async => api.chiama('PUT', '/password', v));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (attesa) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!dentro) return accesso();
+    final menu = PopupMenuButton<String>(
+      icon: const Icon(Icons.account_circle),
+      onSelected: account,
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'password', child: Text('Cambia password')),
+        PopupMenuItem(value: 'esci', child: Text('Esci')),
+      ],
+    );
+    return Scaffold(
+      body: switch (pagina) {
+        0 => Storico(menu: menu),
+        1 => Elenco(key: const ValueKey('v'), utenti: false, menu: menu),
+        _ => Elenco(key: const ValueKey('u'), utenti: true, menu: menu),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: pagina,
+        onDestinationSelected: (i) => setState(() => pagina = i),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.local_gas_station), label: 'Storico'),
+          const NavigationDestination(icon: Icon(Icons.directions_car), label: 'Veicoli'),
+          if (api.admin) const NavigationDestination(icon: Icon(Icons.group), label: 'Utenti'),
+        ],
+      ),
+    );
+  }
+
+  Widget accesso() => Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(children: [
+                const Icon(Icons.directions_car, size: 72),
+                const SizedBox(height: 24),
+                TextField(controller: utente,
+                    decoration: const InputDecoration(labelText: 'Nome utente')),
+                TextField(controller: password, obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password')),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => esegui(() async {
+                    await api.accedi(utente.text.trim(), password.text);
+                    password.clear();
+                    pagina = 0;
+                    dentro = true;
+                  }),
+                  child: const Text('Accedi'),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
