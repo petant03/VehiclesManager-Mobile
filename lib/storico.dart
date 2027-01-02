@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'comuni.dart';
 
@@ -169,11 +169,27 @@ class _StoricoState extends State<Storico> {
           if (righe.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(children: [
-                _Statistica('Questo mese', '${_spesa('mese')} €'),
-                const SizedBox(width: 12),
-                _Statistica("Quest'anno", '${_spesa('anno')} €'),
-              ]),
+              child: LayoutBuilder(builder: (context, c) {
+                // su schermi larghi metti le statistiche in fila, su piccoli wrap
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(
+                      width: c.maxWidth >= 400
+                          ? (c.maxWidth - 8) / 2
+                          : c.maxWidth,
+                      child: _Statistica('Questo mese', '${_spesa('mese')} €'),
+                    ),
+                    SizedBox(
+                      width: c.maxWidth >= 400
+                          ? (c.maxWidth - 8) / 2
+                          : c.maxWidth,
+                      child: _Statistica("Quest'anno", '${_spesa('anno')} €'),
+                    ),
+                  ],
+                );
+              }),
             ),
           Expanded(
             child: Tabella(colonne: _colonne, righe: righe, onTocco: apri, onAggiorna: carica,

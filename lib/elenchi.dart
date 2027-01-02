@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'comuni.dart';
 
@@ -31,6 +31,13 @@ class _ElencoState extends State<Elenco> {
     }
   }
 
+  List<Campo> get _campiVeicolo => const [
+        Campo('descrizione', 'Descrizione'),
+        Campo('targa', 'Targa'),
+        Campo('carburante', 'Alimentazione',
+            iniziale: 'Benzina', scelte: ['Benzina', 'Gasolio', 'Ibrida']),
+      ];
+
   Future<void> nuovo() async {
     final campi = widget.utenti
         ? const [
@@ -38,18 +45,28 @@ class _ElencoState extends State<Elenco> {
             Campo('password', 'Password (almeno 8 caratteri)', tipo: Tipo.password),
             Campo('ruolo', 'Ruolo', iniziale: 'user', scelte: ['user', 'admin']),
           ]
-        : const [
-            Campo('descrizione', 'Descrizione'),
-            Campo('targa', 'Targa'),
-            Campo('carburante', 'Carburante', iniziale: 'Benzina', scelte: ['Benzina', 'Gasolio']),
-          ];
+        : _campiVeicolo;
     final ok = await modulo(context, widget.utenti ? 'Nuovo utente' : 'Nuovo veicolo', campi,
         (v) async => api.chiama('POST', '/$tipo', v));
     if (ok) await carica();
   }
 
+  Future<void> modifica(Map r) async {
+    // solo per veicoli
+    final campi = [
+      Campo('descrizione', 'Descrizione', iniziale: r['descrizione'] ?? ''),
+      Campo('targa', 'Targa', iniziale: r['targa'] ?? ''),
+      Campo('carburante', 'Alimentazione',
+          iniziale: r['carburante'] ?? 'Benzina',
+          scelte: const ['Benzina', 'Gasolio', 'Ibrida']),
+    ];
+    final ok = await modulo(context, 'Modifica veicolo', campi,
+        (v) async => api.chiama('PUT', '/veicoli/${r['id']}', v));
+    if (ok) await carica();
+  }
+
   Future<void> imposta(Map r, bool elimina) async {
-    if (elimina && !await conferma(context, 'Confermi l’eliminazione?')) return;
+    if (elimina && !await conferma(context, 'Confermi l\'eliminazione?')) return;
     try {
       await api.chiama(elimina ? 'DELETE' : 'POST',
           '/$tipo/${r['id']}${elimina ? '' : '/ripristina'}');
@@ -61,9 +78,17 @@ class _ElencoState extends State<Elenco> {
 
   void apri(Map r) => dettaglio(context, {
         'ID': '${r['id']}',
-        if (widget.utenti) ...{'Nome utente': r['username'], 'Ruolo': r['ruolo']}
-        else ...{'Targa': r['targa'], 'Descrizione': r['descrizione'], 'Carburante': r['carburante']},
+        if (widget.utenti) ...{
+          'Nome utente': r['username'],
+          'Ruolo': r['ruolo'],
+        } else ...{
+          'Targa': r['targa'],
+          'Descrizione': r['descrizione'],
+          'Alimentazione': r['carburante'],
+        },
       }, {
+        if (api.admin && !widget.utenti && r['eliminato'] != true)
+          'Modifica': () => modifica(r),
         if (api.admin && r['eliminato'] != true) 'Elimina': () => imposta(r, true),
         if (api.admin && r['eliminato'] == true) 'Ripristina': () => imposta(r, false),
       });
@@ -76,18 +101,29 @@ class _ElencoState extends State<Elenco> {
         ]),
         body: Column(children: [
           if (api.admin)
-            SwitchListTile(dense: true, title: const Text('Vedi eliminati'), value: mostra,
-                onChanged: (v) { setState(() => mostra = v); carica(); }),
+            SwitchListTile(
+                dense: true,
+                title: const Text('Vedi eliminati'),
+                value: mostra,
+                onChanged: (v) {
+                  setState(() => mostra = v);
+                  carica();
+                }),
           Expanded(
             child: Tabella(
               colonne: widget.utenti
-                  ? [Col('Nome', 180, 0, (r) => r['username']), Col('Ruolo', 100, 1, (r) => r['ruolo'])]
+                  ? [
+                      Col('Nome', 180, 0, (r) => r['username']),
+                      Col('Ruolo', 100, 1, (r) => r['ruolo']),
+                    ]
                   : [
                       Col('Targa', 90, 0, (r) => r['targa']),
                       Col('Descrizione', 160, 1, (r) => r['descrizione']),
-                      Col('Carburante', 90, 2, (r) => r['carburante']),
+                      Col('Alimentazione', 110, 2, (r) => r['carburante']),
                     ],
-              righe: righe, onTocco: apri, onAggiorna: carica,
+              righe: righe,
+              onTocco: apri,
+              onAggiorna: carica,
             ),
           ),
         ]),

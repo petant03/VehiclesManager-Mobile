@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'comuni.dart';
+import 'dashboard.dart';
 import 'elenchi.dart';
 import 'storico.dart';
 
@@ -50,7 +51,10 @@ class _RadiceState extends State<Radice> {
   Future<void> account(String scelta) async {
     if (scelta == 'esci') {
       await api.esci();
-      setState(() { dentro = false; pagina = 0; });
+      setState(() {
+        dentro = false;
+        pagina = 0;
+      });
       return;
     }
     await modulo(context, 'Cambia password', const [
@@ -62,7 +66,8 @@ class _RadiceState extends State<Radice> {
   @override
   Widget build(BuildContext context) {
     if (attesa) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (!dentro) return accesso();
+    if (!dentro) return _schermatAccesso();
+
     final menu = PopupMenuButton<String>(
       icon: const Icon(Icons.account_circle),
       onSelected: account,
@@ -71,25 +76,61 @@ class _RadiceState extends State<Radice> {
         PopupMenuItem(value: 'esci', child: Text('Esci')),
       ],
     );
+
+    // indici delle destinazioni (admin ha Utenti in più)
+    // 0=Dashboard, 1=Storico, 2=Veicoli, 3=Utenti(solo admin)
+    final destinations = [
+      const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Dashboard'),
+      const NavigationDestination(icon: Icon(Icons.local_gas_station_outlined), selectedIcon: Icon(Icons.local_gas_station), label: 'Storico'),
+      const NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car), label: 'Veicoli'),
+      if (api.admin)
+        const NavigationDestination(icon: Icon(Icons.group_outlined), selectedIcon: Icon(Icons.group), label: 'Utenti'),
+    ];
+
+    final corpo = switch (pagina) {
+      0 => Dashboard(menu: menu),
+      1 => Storico(menu: menu),
+      2 => Elenco(key: const ValueKey('v'), utenti: false, menu: menu),
+      _ => Elenco(key: const ValueKey('u'), utenti: true, menu: menu),
+    };
+
+    // su tablet/desktop usa NavigationRail laterale
+    final larghezza = MediaQuery.of(context).size.width;
+    if (larghezza >= 600) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: pagina,
+              onDestinationSelected: (i) => setState(() => pagina = i),
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (final d in destinations)
+                  NavigationRailDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon ?? d.icon,
+                    label: Text(d.label),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: corpo),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      body: switch (pagina) {
-        0 => Storico(menu: menu),
-        1 => Elenco(key: const ValueKey('v'), utenti: false, menu: menu),
-        _ => Elenco(key: const ValueKey('u'), utenti: true, menu: menu),
-      },
+      body: corpo,
       bottomNavigationBar: NavigationBar(
         selectedIndex: pagina,
         onDestinationSelected: (i) => setState(() => pagina = i),
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.local_gas_station), label: 'Storico'),
-          const NavigationDestination(icon: Icon(Icons.directions_car), label: 'Veicoli'),
-          if (api.admin) const NavigationDestination(icon: Icon(Icons.group), label: 'Utenti'),
-        ],
+        destinations: destinations,
       ),
     );
   }
 
-  Widget accesso() => Scaffold(
+  Widget _schermatAccesso() => Scaffold(
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
